@@ -43,7 +43,7 @@ export async function handleDelegateTask(args: DelegateTaskArgs): Promise<unknow
   if (args.skill !== undefined && (typeof args.skill !== "string" || args.skill.trim() === "")) {
     throw new Error("delegate_task: `skill` は非空文字列で指定してください");
   }
-  return delegateTask(args.goal, args.agentUrl, args.skill);
+  return delegateTask(args.goal, args.skill);
 }
 
 /**

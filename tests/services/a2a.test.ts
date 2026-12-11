@@ -48,7 +48,7 @@ describe("delegateTask", () => {
         parts: [{ kind: "text", text: "hi" }],
       }),
     );
-    const r = await delegateTask("say hi", "http://x");
+    const r = await delegateTask("say hi", undefined, "http://x");
     expect(r.state).toBe("completed");
     expect(r.text).toBe("hi");
   });
@@ -63,6 +63,35 @@ describe("delegateTask", () => {
       } as unknown as Response),
     );
     await expect(delegateTask("x")).rejects.toThrow(/agent card not found/);
+  });
+
+  it("refuses a card url on a different origin and does not POST", async () => {
+    const fetchMock = mockA2A("http://169.254.169.254/latest", { kind: "message", parts: [] });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(delegateTask("x", undefined, "http://x")).rejects.toThrow(/not the same origin/);
+    expect(fetchMock).toHaveBeenCalledTimes(1); // card の GET だけ
+  });
+
+  it("refuses a card url on the same host but a different port", async () => {
+    const fetchMock = mockA2A("http://x:8080/rpc", { kind: "message", parts: [] });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(delegateTask("x", undefined, "http://x")).rejects.toThrow(/not the same origin/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("resolves a relative card url against the card location", async () => {
+    const fetchMock = mockA2A("/a2a/jsonrpc", { kind: "message", parts: [{ kind: "text", text: "hi" }] });
+    vi.stubGlobal("fetch", fetchMock);
+    const r = await delegateTask("x", undefined, "http://x:41241");
+    expect(r.text).toBe("hi");
+    expect(fetchMock.mock.calls[1][0]).toBe("http://x:41241/a2a/jsonrpc");
+  });
+
+  it("does not follow redirects", async () => {
+    const fetchMock = mockA2A("http://x/rpc", { kind: "message", parts: [] });
+    vi.stubGlobal("fetch", fetchMock);
+    await delegateTask("x", undefined, "http://x");
+    for (const call of fetchMock.mock.calls) expect(call[1]).toMatchObject({ redirect: "error" });
   });
 
   it("throws on a JSON-RPC error", async () => {
@@ -81,6 +110,6 @@ describe("delegateTask", () => {
         .mockResolvedValueOnce(card as unknown as Response)
         .mockResolvedValueOnce(rpc as unknown as Response),
     );
-    await expect(delegateTask("x", "http://x")).rejects.toThrow(/A2A error -32000: boom/);
+    await expect(delegateTask("x", undefined, "http://x")).rejects.toThrow(/A2A error -32000: boom/);
   });
 });

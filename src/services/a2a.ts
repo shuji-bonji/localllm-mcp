@@ -53,13 +53,20 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: numbe
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    // 転送（3xx）は追わない。転送先が設定した接続先と別のオリジンになりうるため。
+    return await fetch(url, { ...init, redirect: "error", signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** Agent Card を発見し JSON-RPC エンドポイント URL を返す */
+/**
+ * Agent Card を発見し JSON-RPC エンドポイント URL を返す。
+ *
+ * カードの url は、設定した接続先（base）と同じオリジン（スキーム・ホスト・ポート）のときだけ使う。
+ * カードを返した側が別のホストを書けば、goal がそのホストへ送られ、
+ * その応答（エラー時の本文を含む）がツールの結果として返るため。
+ */
 async function discoverRpcUrl(base: string): Promise<string> {
   const cardUrl = `${base}/.well-known/agent-card.json`;
   const res = await fetchWithTimeout(cardUrl, {}, 15_000);
@@ -70,20 +77,37 @@ async function discoverRpcUrl(base: string): Promise<string> {
   if (!card.url) {
     throw new Error(`A2A agent card has no "url" field: ${cardUrl}`);
   }
-  return card.url;
+  let rpcUrl: URL;
+  try {
+    rpcUrl = new URL(card.url, cardUrl);
+  } catch {
+    throw new Error(`A2A agent card has an invalid "url": ${card.url}`);
+  }
+  const expected = new URL(base).origin;
+  if (rpcUrl.origin !== expected) {
+    throw new Error(
+      `A2A agent card "url" (${rpcUrl.origin}) is not the same origin as LOCALLLM_A2A_URL (${expected}); refusing to send`,
+    );
+  }
+  return rpcUrl.href;
 }
 
 /**
  * neko8-coding-agent にゴールを委譲する。
+ * 接続先は環境変数 LOCALLLM_A2A_URL（A2A_AGENT_URL）だけで決まる。ツールの引数では受け取らない。
+ * 引数で変えられると、LLM が読んだ文書の中の指示などによって、goal が任意の URL へ送られ、
+ * 接続先の応答（エラー時の本文を含む）がツールの結果として返るため。
+ *
  * @param goal  自然言語のゴール (例: "この関数を async/await にリファクタして")
- * @param agentUrl  ベース URL。省略時は A2A_AGENT_URL
+ * @param skill  specialist の skillId。省略時はサーバ既定
+ * @param baseUrl  ベース URL。テスト用。省略時は A2A_AGENT_URL
  */
 export async function delegateTask(
   goal: string,
-  agentUrl?: string,
   skill?: string,
+  baseUrl: string = A2A_AGENT_URL,
 ): Promise<DelegateTaskResult> {
-  const base = (agentUrl ?? A2A_AGENT_URL).replace(/\/+$/, "");
+  const base = baseUrl.replace(/\/+$/, "");
   const rpcUrl = await discoverRpcUrl(base);
 
   const body = JSON.stringify({

@@ -33,8 +33,6 @@ export interface DelegateTaskArgs {
   goal: string;
   /** specialist の skillId (coding-task / domain-qa / translation。省略時はサーバ既定) */
   skill?: string;
-  /** A2A エージェントのベース URL（省略時 A2A_AGENT_URL） */
-  agentUrl?: string;
 }
 
 export interface DelegateTaskResult {

@@ -44,9 +44,14 @@ describe("handleDelegateTask", () => {
     expect(mockedDelegate).not.toHaveBeenCalled();
   });
 
-  it("forwards goal and agentUrl to delegateTask", async () => {
-    await handleDelegateTask({ goal: "refactor", agentUrl: "http://x" });
-    expect(mockedDelegate).toHaveBeenCalledWith("refactor", "http://x");
+  it("forwards goal and skill to delegateTask", async () => {
+    await handleDelegateTask({ goal: "refactor", skill: "domain-qa" });
+    expect(mockedDelegate).toHaveBeenCalledWith("refactor", "domain-qa");
+  });
+
+  it("does not forward an agentUrl argument (endpoint comes from env only)", async () => {
+    await handleDelegateTask({ goal: "refactor", agentUrl: "http://attacker.example" } as never);
+    expect(mockedDelegate).toHaveBeenCalledWith("refactor", undefined);
   });
 });
 

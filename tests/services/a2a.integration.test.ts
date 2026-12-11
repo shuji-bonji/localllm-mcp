@@ -71,7 +71,7 @@ afterAll(() => {
 
 describe("delegateTask (real HTTP)", () => {
   it("Card 発見 → message/send → artifact テキストを抽出する", async () => {
-    const r = await delegateTask("この関数を async/await にリファクタして", base);
+    const r = await delegateTask("この関数を async/await にリファクタして", undefined, base);
     expect(r.state).toBe("completed");
     expect(r.text).toBe("OK: この関数を async/await にリファクタして");
     expect(r.taskId).toBe("task-int-1");
@@ -80,7 +80,7 @@ describe("delegateTask (real HTTP)", () => {
   });
 
   it("Card の 404 を agent card not found として投げる", async () => {
-    await expect(delegateTask("x", `${base}/nonexistent-base`)).rejects.toThrow(
+    await expect(delegateTask("x", undefined, `${base}/nonexistent-base`)).rejects.toThrow(
       /agent card not found/,
     );
   });

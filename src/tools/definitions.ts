@@ -71,10 +71,6 @@ export const tools: Tool[] = [
           description:
             "specialist の skillId。coding-task=コーディング支援（既定）/ domain-qa=自作MCP裏取りのドメインQ&A / translation=日英翻訳専門。一覧は Agent Card の skills 参照",
         },
-        agentUrl: {
-          type: "string",
-          description: "A2A エージェントのベース URL（省略時 http://neko8.local:41241）",
-        },
       },
       required: ["goal"],
       additionalProperties: false,
